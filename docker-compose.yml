@@ -1,0 +1,6 @@
+services:
+  swipedecide:
+    build: .
+    container_name: swipedecide
+    restart: unless-stopped
+    ports: ["8085:80"]
