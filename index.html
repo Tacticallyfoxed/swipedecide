@@ -89,7 +89,7 @@
         </button>
         <button data-tab="options" type="button" class="tab-btn flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition">
           <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-          <span>Rank &amp; Options</span>
+          <span>Options</span>
         </button>
         <button data-tab="spin" type="button" class="tab-btn flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition">
           <i data-lucide="disc-3" class="w-4 h-4"></i>
@@ -154,7 +154,7 @@
             <button id="btnSwipeLeft" type="button" title="Nope (Left Arrow)" class="w-16 h-16 rounded-full bg-white border-2 border-rose-200 text-rose-500 hover:bg-rose-50 hover:scale-105 active:scale-95 shadow-md flex items-center justify-center transition">
               <i data-lucide="x" class="w-8 h-8"></i>
             </button>
-            <button id="btnSwipeSuper" type="button" title="Super Like (+1 bonus weight, Up Arrow)" class="w-12 h-12 rounded-full bg-white border-2 border-amber-200 text-amber-500 hover:bg-amber-50 hover:scale-105 active:scale-95 shadow-md flex items-center justify-center transition">
+            <button id="btnSwipeSuper" type="button" title="Super Like (Up Arrow)" class="w-12 h-12 rounded-full bg-white border-2 border-amber-200 text-amber-500 hover:bg-amber-50 hover:scale-105 active:scale-95 shadow-md flex items-center justify-center transition">
               <i data-lucide="star" class="w-6 h-6"></i>
             </button>
             <button id="btnSwipeRight" type="button" title="Yes! (Right Arrow)" class="w-16 h-16 rounded-full bg-white border-2 border-emerald-200 text-emerald-500 hover:bg-emerald-50 hover:scale-105 active:scale-95 shadow-md flex items-center justify-center transition">
@@ -162,7 +162,7 @@
             </button>
           </div>
           <p id="swipeHint" class="text-center text-xs text-slate-400 mt-3">
-            Drag card or use <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px]">←</kbd> Nope · <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px]">↑</kbd> Super Like (+1×) · <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px]">→</kbd> Yes
+            Drag card or use <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px]">←</kbd> Nope · <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px]">↑</kbd> Super Like · <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px]">→</kbd> Yes
           </p>
         </div>
       </div>
@@ -186,20 +186,25 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 2: RANK & OPTIONS ==================== -->
+    <!-- ==================== TAB 2: OPTIONS ==================== -->
     <section id="view-options" class="hidden space-y-5">
       <!-- Add Option Form -->
       <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-slate-900">Add a Decision Option</h2>
-            <p class="text-xs text-slate-500">Add choices, reorder priority, and set weight (1×–5×) to influence the spinner odds.</p>
+            <p class="text-xs text-slate-500">Add choices and set weight (1×–5×) to influence the spinner odds.</p>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="text-[11px] font-medium text-slate-400">Presets:</span>
             <button data-preset="dinner" type="button" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">🍜 Dinner</button>
             <button data-preset="movie" type="button" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">🎬 Movie Night</button>
             <button data-preset="weekend" type="button" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">🌿 Weekend</button>
+            <div id="customPresetsWrap" class="contents"></div>
+            <button id="btnOpenSavePreset" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">
+              <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+              <span>Save Preset</span>
+            </button>
           </div>
         </div>
 
@@ -247,16 +252,22 @@
         </form>
       </div>
 
-      <!-- Ranked Options List -->
+      <!-- Options List -->
       <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-bold text-slate-900">Ranked Options &amp; Selection Weighting</h3>
-            <p class="text-xs text-slate-500">Top-ranked items get an automatic rank bonus (+0.5× for #1, +0.25× for #2) on top of their weight &amp; Super Likes.</p>
+            <h3 class="text-sm font-bold text-slate-900">Options &amp; Selection Weighting</h3>
+            <p class="text-xs text-slate-500">Base weight (1×–5×), Likes (+1×), Dislikes (−1×), and Super Likes (+1.5×) determine each option's wheel chance.</p>
           </div>
-          <button id="btnAutoSortWeight" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition">
-            Sort by Weight
-          </button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btnAutoSortWeight" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition">
+              Sort by Weight
+            </button>
+            <button id="btnResetAll" type="button" class="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-xl transition">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Reset All</span>
+            </button>
+          </div>
         </div>
 
         <div id="optionsList" class="space-y-2.5">
@@ -273,7 +284,7 @@
           <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Weighted Decision Wheel</h2>
-              <p id="wheelPoolDesc" class="text-xs text-slate-500">Slice size = weight + rank bonus + super likes</p>
+              <p id="wheelPoolDesc" class="text-xs text-slate-500">Slice size = base + likes (+1) − dislikes (−1) + super likes (+1.5)</p>
             </div>
             <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
               <button id="btnPoolMatches" type="button" class="px-2.5 py-1 rounded-lg transition">Matches Only</button>
@@ -447,7 +458,53 @@
     </div>
   </div>
 
-  <!-- Toast Notification -->
+  <!-- ==================== RESET ALL CONFIRM MODAL ==================== -->
+  <div id="resetAllModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full shadow-2xl border border-slate-200 p-6 space-y-4 text-center animate-pop">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Reset everything to default?</h3>
+        <p class="text-xs text-slate-500 mt-1">This will restore the default options, weights, people, swipes, votes, and decision history for this room.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btnCancelResetAll" type="button" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          Cancel
+        </button>
+        <button id="btnConfirmResetAll" type="button" class="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition">
+          Reset All
+        </button>
+      </div>
+    </div>
+  </div>
+
+    <!-- ==================== SAVE PRESET MODAL ==================== -->
+  <div id="savePresetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full shadow-2xl border border-slate-200 p-6 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Save Current Preset</h3>
+          <p class="text-xs text-slate-500">Save your current options and weights to reuse later.</p>
+        </div>
+        <button id="btnCloseSavePreset" type="button" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="savePresetForm" class="space-y-3">
+        <div>
+          <label for="presetNameInput" class="block text-xs font-semibold text-slate-600 mb-1">Preset Name</label>
+          <input id="presetNameInput" type="text" required maxlength="36" placeholder="e.g. Friday Takeaway" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btnCancelSavePreset" type="button" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Cancel</button>
+          <button type="submit" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">Save Preset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+    <!-- Toast Notification -->
   <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-200">
     <div id="toastInner" class="px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2">
       <span id="toastText">Saved</span>
@@ -499,31 +556,31 @@
       dinner: {
         topic: 'Date Night Dinner',
         options: [
-          { id: 'opt_1', emoji: '🍜', title: 'Thai Takeaway', note: 'Pad See Ew & Green Curry on the couch', weight: 4 },
-          { id: 'opt_2', emoji: '🍣', title: 'Sushi Train', note: 'Salmon nigiri & spicy tuna rolls', weight: 4 },
+          { id: 'opt_1', emoji: '🍜', title: 'Thai Takeaway', note: 'Pad See Ew & Green Curry on the couch', weight: 3 },
+          { id: 'opt_2', emoji: '🍣', title: 'Sushi Train', note: 'Salmon nigiri & spicy tuna rolls', weight: 3 },
           { id: 'opt_3', emoji: '🍕', title: 'Woodfired Pizza', note: 'Margherita & pepperoni with garlic bread', weight: 3 },
           { id: 'opt_4', emoji: '🍔', title: 'Burgers & Fries', note: 'Smash burgers and loaded shakes', weight: 3 },
-          { id: 'opt_5', emoji: '🌮', title: 'Tacos & Guac', note: 'Street-style tacos & corn chips', weight: 2 },
-          { id: 'opt_6', emoji: '🍝', title: 'Cook Pasta Together', note: 'Creamy garlic prawn linguine at home', weight: 5 }
+          { id: 'opt_5', emoji: '🌮', title: 'Tacos & Guac', note: 'Street-style tacos & corn chips', weight: 3 },
+          { id: 'opt_6', emoji: '🍝', title: 'Cook Pasta Together', note: 'Creamy garlic prawn linguine at home', weight: 3 }
         ]
       },
       movie: {
         topic: 'Movie Night Pick',
         options: [
-          { id: 'mov_1', emoji: '🚀', title: 'Sci-Fi Thriller', note: 'Mind-bending space or cyberpunk', weight: 4 },
-          { id: 'mov_2', emoji: '😂', title: 'Comfort Comedy', note: 'Easy laughs, zero stress', weight: 4 },
+          { id: 'mov_1', emoji: '🚀', title: 'Sci-Fi Thriller', note: 'Mind-bending space or cyberpunk', weight: 3 },
+          { id: 'mov_2', emoji: '😂', title: 'Comfort Comedy', note: 'Easy laughs, zero stress', weight: 3 },
           { id: 'mov_3', emoji: '🕵️', title: 'Murder Mystery', note: 'Whodunit with plot twists', weight: 3 },
           { id: 'mov_4', emoji: '🐉', title: 'Fantasy Epic', note: 'Big worldbuilding adventure', weight: 3 },
-          { id: 'mov_5', emoji: '🍿', title: '90s Action Classic', note: 'Nostalgic popcorn blockbuster', weight: 2 }
+          { id: 'mov_5', emoji: '🍿', title: '90s Action Classic', note: 'Nostalgic popcorn blockbuster', weight: 3 }
         ]
       },
       weekend: {
         topic: 'Weekend Plans',
         options: [
-          { id: 'wk_1', emoji: '🏖️', title: 'Beach & Coffee Walk', note: 'Morning coastal stroll & iced lattes', weight: 4 },
-          { id: 'wk_2', emoji: '🎮', title: 'Co-op Gaming Marathon', note: 'Snacks, blankets, and split-screen', weight: 5 },
+          { id: 'wk_1', emoji: '🏖️', title: 'Beach & Coffee Walk', note: 'Morning coastal stroll & iced lattes', weight: 3 },
+          { id: 'wk_2', emoji: '🎮', title: 'Co-op Gaming Marathon', note: 'Snacks, blankets, and split-screen', weight: 3 },
           { id: 'wk_3', emoji: '🛍️', title: 'Local Markets', note: 'Browse stalls & grab brunch', weight: 3 },
-          { id: 'wk_4', emoji: '🎲', title: 'Board Game Cafe', note: 'Try a new strategy game together', weight: 4 },
+          { id: 'wk_4', emoji: '🎲', title: 'Board Game Cafe', note: 'Try a new strategy game together', weight: 3 },
           { id: 'wk_5', emoji: '🌳', title: 'Botanic Park Picnic', note: 'Cheese platter & afternoon sun', weight: 3 }
         ]
       }
@@ -563,7 +620,8 @@
         spunOptionId: null,
         // spunVotes[personId] = 'approve' | 'veto'
         spunVotes: {},
-        lockedHistory: [] // { title, emoji, timestamp, votesSummary }
+        lockedHistory: [], // { title, emoji, timestamp, votesSummary }
+        customPresets: [] // { id, name, topic, options }
       };
     }
 
@@ -583,7 +641,8 @@
         poolMode: obj.poolMode,
         spunOptionId: obj.spunOptionId,
         spunVotes: obj.spunVotes,
-        lockedHistory: obj.lockedHistory
+        lockedHistory: obj.lockedHistory,
+        customPresets: obj.customPresets || []
       };
       const json = JSON.stringify(payload);
       return btoa(unescape(encodeURIComponent(json)));
@@ -622,7 +681,8 @@
         poolMode: obj.poolMode,
         spunOptionId: obj.spunOptionId,
         spunVotes: obj.spunVotes,
-        lockedHistory: obj.lockedHistory
+        lockedHistory: obj.lockedHistory,
+        customPresets: obj.customPresets || []
       };
     }
 
@@ -643,6 +703,7 @@
       state.spunOptionId = remote.spunOptionId || null;
       state.spunVotes = remote.spunVotes || {};
       state.lockedHistory = remote.lockedHistory || [];
+      if (Array.isArray(remote.customPresets)) state.customPresets = remote.customPresets;
       saveState(false);
       renderAll();
     }
@@ -781,6 +842,7 @@
       state.spunOptionId = imported.spunOptionId || null;
       state.spunVotes = imported.spunVotes || {};
       state.lockedHistory = imported.lockedHistory || [];
+      if (Array.isArray(imported.customPresets)) state.customPresets = imported.customPresets;
       saveState();
     }
 
@@ -812,18 +874,17 @@
     }
 
     // ==================== WEIGHTING & MATCH MATH ====================
-    function getEffectiveWeight(option, rankIndex) {
+    function getEffectiveWeight(option) {
       const base = Math.max(1, Number(option.weight) || 1);
-      // Rank bonus: #1 gets +0.5, #2 gets +0.25
-      const rankBonus = rankIndex === 0 ? 0.5 : rankIndex === 1 ? 0.25 : 0;
-      // Super-like bonus: +1 for each person who super-liked
-      let superBonus = 0;
+      // Like: +1, Dislike: -1, Super Like: +1.5 (minimum 0)
+      let swipeDelta = 0;
       state.people.forEach(p => {
-        if (state.swipes[p.id] && state.swipes[p.id][option.id] === 'super') {
-          superBonus += 1;
-        }
+        const v = state.swipes[p.id] && state.swipes[p.id][option.id];
+        if (v === 'yes') swipeDelta += 1;
+        else if (v === 'no') swipeDelta -= 1;
+        else if (v === 'super') swipeDelta += 1.5;
       });
-      return Number((base + rankBonus + superBonus).toFixed(2));
+      return Math.max(0, Number((base + swipeDelta).toFixed(2)));
     }
 
     function isMutualMatch(optionId) {
@@ -845,9 +906,8 @@
     function getPoolWithWeights() {
       const { items, usingMatches, matchCount } = getWheelPool();
       const enriched = items.map(opt => {
-        const rankIdx = state.options.findIndex(o => o.id === opt.id);
-        const eff = getEffectiveWeight(opt, rankIdx);
-        return { ...opt, rankIdx, effWeight: eff };
+        const eff = getEffectiveWeight(opt);
+        return { ...opt, effWeight: eff };
       });
       const total = enriched.reduce((sum, x) => sum + x.effWeight, 0);
       return {
@@ -996,12 +1056,10 @@
         matchesList.innerHTML = `<span class="text-slate-400">No mutual matches yet — have everyone swipe right on options they like!</span>`;
       } else {
         matchesList.innerHTML = matches.map(m => {
-          const rankIdx = state.options.findIndex(o => o.id === m.id);
-          const eff = getEffectiveWeight(m, rankIdx);
+          const eff = getEffectiveWeight(m);
           return `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-900 font-semibold">
             <span>${m.emoji}</span>
             <span>${escapeHtml(m.title)}</span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-white/80 text-emerald-700">${eff}×</span>
           </span>`;
         }).join('');
       }
@@ -1021,7 +1079,7 @@
           <div class="w-full bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3 shadow-sm">
             <div class="text-4xl">📝</div>
             <h3 class="text-lg font-bold text-slate-900">No options yet</h3>
-            <p class="text-sm text-slate-500">Head to Rank &amp; Options to add choices to swipe on.</p>
+            <p class="text-sm text-slate-500">Head to Options to add choices to swipe on.</p>
             <button id="btnEmptyAddOpt" type="button" class="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold transition">Add Options</button>
           </div>
         `;
@@ -1082,13 +1140,12 @@
 
       // Render up to top 3 cards (back to front)
       const visible = remaining.slice(0, 3).reverse();
-      const totalWeight = state.options.reduce((s, o, i) => s + getEffectiveWeight(o, i), 0);
+      const totalWeight = state.options.reduce((s, o, i) => s + getEffectiveWeight(o), 0);
 
       visible.forEach((opt, idx) => {
         const isTop = idx === visible.length - 1;
         const depth = visible.length - 1 - idx; // 0 = top, 1 = second, 2 = third
-        const rankIdx = state.options.findIndex(o => o.id === opt.id);
-        const effWeight = getEffectiveWeight(opt, rankIdx);
+        const effWeight = getEffectiveWeight(opt);
         const chancePct = totalWeight > 0 ? Math.round((effWeight / totalWeight) * 100) : 0;
 
         const card = document.createElement('div');
@@ -1101,13 +1158,9 @@
           <!-- Swipe Stamps -->
           <div class="stamp stamp-yes absolute top-6 left-6 border-4 border-emerald-500 text-emerald-500 font-black text-2xl px-3 py-1 rounded-xl -rotate-12 tracking-wider">YES!</div>
           <div class="stamp stamp-no absolute top-6 right-6 border-4 border-rose-500 text-rose-500 font-black text-2xl px-3 py-1 rounded-xl rotate-12 tracking-wider">NOPE</div>
-          <div class="stamp stamp-super absolute bottom-20 left-1/2 -translate-x-1/2 border-4 border-amber-500 text-amber-500 bg-white/90 font-black text-xl px-3 py-1 rounded-xl tracking-wider whitespace-nowrap">★ SUPER +1×</div>
+          <div class="stamp stamp-super absolute bottom-20 left-1/2 -translate-x-1/2 border-4 border-amber-500 text-amber-500 bg-white/90 font-black text-xl px-3 py-1 rounded-xl tracking-wider whitespace-nowrap">★ SUPER LIKE</div>
 
-          <!-- Top Meta -->
-          <div class="flex items-center justify-between gap-2">
-            <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">Rank #${rankIdx + 1}</span>
-            <span class="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-700 text-xs font-bold">${effWeight}× weight · ${chancePct}%</span>
-          </div>
+
 
           <!-- Center Visual -->
           <div class="text-center space-y-3 my-auto py-4">
@@ -1118,12 +1171,7 @@
             <p class="text-sm text-slate-500 max-w-xs mx-auto">${opt.note ? escapeHtml(opt.note) : 'Swipe right if you are in, or left to pass.'}</p>
           </div>
 
-          <!-- Weight Stars Footer -->
-          <div class="flex items-center justify-center gap-1 pt-2 border-t border-slate-100">
-            ${[1, 2, 3, 4, 5].map(n => `
-              <span class="text-base ${n <= opt.weight ? 'text-amber-400' : 'text-slate-200'}">★</span>
-            `).join('')}
-          </div>
+
         `;
 
         if (isTop) {
@@ -1255,8 +1303,48 @@
       }
     }
 
-    // ==================== RENDER: OPTIONS & RANKING TAB ====================
+    // ==================== RENDER: OPTIONS TAB ====================
+    function renderCustomPresets() {
+      const wrap = document.getElementById('customPresetsWrap');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      const list = Array.isArray(state.customPresets) ? state.customPresets : [];
+      list.forEach(p => {
+        const pill = document.createElement('div');
+        pill.className = 'inline-flex items-center rounded-lg bg-amber-50 border border-amber-200/80 overflow-hidden';
+        pill.innerHTML = `
+          <button type="button" data-load-preset="${p.id}" class="px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 transition">⭐ ${escapeHtml(p.name)}</button>
+          <button type="button" data-del-preset="${p.id}" title="Delete preset" class="px-1.5 py-1 text-amber-500 hover:text-rose-600 hover:bg-rose-50 transition text-xs leading-none">×</button>
+        `;
+        wrap.appendChild(pill);
+      });
+      wrap.querySelectorAll('[data-load-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const found = (state.customPresets || []).find(x => x.id === btn.dataset.loadPreset);
+          if (!found) return;
+          state.topic = found.topic || found.name;
+          state.options = JSON.parse(JSON.stringify(found.options || []));
+          state.people.forEach(person => { state.swipes[person.id] = {}; });
+          state.swipeHistory = [];
+          state.spunOptionId = null;
+          state.spunVotes = {};
+          saveState();
+          renderAll();
+          showToast(`Loaded "${found.name}" preset`);
+        });
+      });
+      wrap.querySelectorAll('[data-del-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.customPresets = (state.customPresets || []).filter(x => x.id !== btn.dataset.delPreset);
+          saveState();
+          renderCustomPresets();
+          showToast('Saved preset deleted');
+        });
+      });
+    }
+
     function renderOptionsTab() {
+      renderCustomPresets();
       const list = document.getElementById('optionsList');
       list.innerHTML = '';
 
@@ -1265,10 +1353,10 @@
         return;
       }
 
-      const totalWeight = state.options.reduce((s, o, i) => s + getEffectiveWeight(o, i), 0);
+      const totalWeight = state.options.reduce((s, o, i) => s + getEffectiveWeight(o), 0);
 
       state.options.forEach((opt, idx) => {
-        const effWeight = getEffectiveWeight(opt, idx);
+        const effWeight = getEffectiveWeight(opt);
         const pct = totalWeight > 0 ? ((effWeight / totalWeight) * 100).toFixed(1) : '0.0';
         const matched = isMutualMatch(opt.id);
 
@@ -1288,17 +1376,6 @@
 
         row.innerHTML = `
           <div class="flex items-center gap-3 min-w-0">
-            <!-- Rank Reorder -->
-            <div class="flex flex-col items-center gap-0.5 shrink-0">
-              <button data-act="up" data-id="${opt.id}" type="button" ${idx === 0 ? 'disabled' : ''} class="p-0.5 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-25">
-                <i data-lucide="chevron-up" class="w-4 h-4"></i>
-              </button>
-              <span class="text-[11px] font-extrabold text-slate-500">#${idx + 1}</span>
-              <button data-act="down" data-id="${opt.id}" type="button" ${idx === state.options.length - 1 ? 'disabled' : ''} class="p-0.5 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-25">
-                <i data-lucide="chevron-down" class="w-4 h-4"></i>
-              </button>
-            </div>
-
             <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-center text-2xl shrink-0 shadow-xs">
               ${opt.emoji}
             </div>
@@ -1348,11 +1425,7 @@
           const idx = state.options.findIndex(o => o.id === id);
           if (idx === -1) return;
 
-          if (act === 'up' && idx > 0) {
-            [state.options[idx - 1], state.options[idx]] = [state.options[idx], state.options[idx - 1]];
-          } else if (act === 'down' && idx < state.options.length - 1) {
-            [state.options[idx + 1], state.options[idx]] = [state.options[idx], state.options[idx + 1]];
-          } else if (act === 'weight') {
+          if (act === 'weight') {
             state.options[idx].weight = Number(btn.dataset.val);
           } else if (act === 'remove') {
             state.options.splice(idx, 1);
@@ -1390,8 +1463,8 @@
         state.poolMode === 'matches' && pool.matchCount === 0
           ? 'No mutual matches yet — showing All Options'
           : pool.usingMatches
-            ? `Spinning ${pool.items.length} mutual matches (weighted by rank & super likes)`
-            : `Spinning all ${pool.items.length} options (weighted by rank & super likes)`;
+            ? `Spinning ${pool.items.length} mutual matches (weighted by weight & super likes)`
+            : `Spinning all ${pool.items.length} options (weighted by weight & super likes)`;
 
       // Spin buttons disabled if empty
       const disableSpin = isSpinning || pool.items.length === 0;
@@ -1451,6 +1524,7 @@
       let startAngle = wheelAngle;
       items.forEach((item, idx) => {
         const sliceAngle = (item.effWeight / totalWeight) * Math.PI * 2;
+        if (sliceAngle <= 0) return;
         const endAngle = startAngle + sliceAngle;
 
         ctx.beginPath();
@@ -1585,12 +1659,11 @@
 
       const pool = getPoolWithWeights();
       const poolItem = pool.items.find(x => x.id === opt.id);
-      const rankIdx = state.options.findIndex(o => o.id === opt.id);
-      const eff = getEffectiveWeight(opt, rankIdx);
+      const eff = getEffectiveWeight(opt);
 
       document.getElementById('spunEmoji').textContent = opt.emoji;
       document.getElementById('spunTitle').textContent = opt.title;
-      document.getElementById('spunMeta').textContent = `Rank #${rankIdx + 1} · ${eff}× weight${poolItem ? ` · ${poolItem.pct.toFixed(0)}% odds` : ''}`;
+      document.getElementById('spunMeta').textContent = `${eff}× weight${poolItem ? ` · ${poolItem.pct.toFixed(0)}% odds` : ''}`;
 
       // Voter rows
       const rows = document.getElementById('spunVoterRows');
@@ -1862,11 +1935,70 @@
       });
     });
 
+    function closeSavePresetModal() {
+      document.getElementById('savePresetModal').classList.add('hidden');
+    }
+    document.getElementById('btnOpenSavePreset').addEventListener('click', () => {
+      if (state.options.length === 0) {
+        showToast('Add at least one option first');
+        return;
+      }
+      document.getElementById('presetNameInput').value = state.topic || '';
+      document.getElementById('savePresetModal').classList.remove('hidden');
+      document.getElementById('presetNameInput').focus();
+      lucide.createIcons();
+    });
+    document.getElementById('btnCloseSavePreset').addEventListener('click', closeSavePresetModal);
+    document.getElementById('btnCancelSavePreset').addEventListener('click', closeSavePresetModal);
+    document.getElementById('savePresetModal').addEventListener('click', (e) => {
+      if (e.target.id === 'savePresetModal') closeSavePresetModal();
+    });
+    document.getElementById('savePresetForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('presetNameInput').value.trim();
+      if (!name) return;
+      if (!Array.isArray(state.customPresets)) state.customPresets = [];
+      state.customPresets.push({
+        id: 'cp_' + Date.now(),
+        name,
+        topic: state.topic || name,
+        options: JSON.parse(JSON.stringify(state.options))
+      });
+      saveState();
+      renderCustomPresets();
+      closeSavePresetModal();
+      showToast(`Saved "${name}" preset`);
+    });
+
     document.getElementById('btnAutoSortWeight').addEventListener('click', () => {
       state.options.sort((a, b) => b.weight - a.weight);
       saveState();
       renderAll();
       showToast('Sorted options by weight');
+    });
+
+    document.getElementById('btnResetAll').addEventListener('click', () => {
+      document.getElementById('resetAllModal').classList.remove('hidden');
+      lucide.createIcons();
+    });
+    document.getElementById('btnCancelResetAll').addEventListener('click', () => {
+      document.getElementById('resetAllModal').classList.add('hidden');
+    });
+    document.getElementById('resetAllModal').addEventListener('click', (e) => {
+      if (e.target.id === 'resetAllModal') {
+        document.getElementById('resetAllModal').classList.add('hidden');
+      }
+    });
+    document.getElementById('btnConfirmResetAll').addEventListener('click', () => {
+      const savedPresets = Array.isArray(state.customPresets) ? state.customPresets : [];
+      state = createDefaultState();
+      state.customPresets = savedPresets;
+      showHandoffCurtain = false;
+      wheelAngle = 0;
+      document.getElementById('resetAllModal').classList.add('hidden');
+      saveState();
+      renderAll();
+      showToast('Reset everything to default');
     });
 
     // Spin & Vote controls
