@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SwipeDecide — Shared Decision Swiper & Weighted Spinner</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(160deg, #fff5f5 0%, #f8fafc 45%, #eef2ff 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .swipe-card {
+      touch-action: none;
+      user-select: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      will-change: transform;
+    }
+    .swipe-card.dragging {
+      transition: none !important;
+      cursor: grabbing;
+    }
+    .stamp {
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      pointer-events: none;
+    }
+    .wheel-pointer {
+      filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.25));
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-white shadow-sm shrink-0">
+          <i data-lucide="flame" class="w-5 h-5"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight truncate">SwipeDecide</h1>
+          <p id="roomSubtitle" class="text-xs text-slate-500 truncate">Date Night Dinner · 2 people</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnToggleSound" type="button" title="Toggle sound effects" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btnOpenShare" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium shadow-sm transition">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>Share</span>
+          <span id="peopleCountBadge" class="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-full bg-rose-500 text-white font-semibold">2</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Tab Navigation -->
+    <div class="max-w-4xl mx-auto px-4 pb-2.5">
+      <nav class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-2xl" role="tablist">
+        <button data-tab="swipe" type="button" class="tab-btn flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span>Swipe</span>
+        </button>
+        <button data-tab="options" type="button" class="tab-btn flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span>Rank &amp; Options</span>
+        </button>
+        <button data-tab="spin" type="button" class="tab-btn flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="disc-3" class="w-4 h-4"></i>
+          <span>Spin &amp; Vote</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-4xl mx-auto px-4 py-5 pb-16">
+
+    <!-- ==================== TAB 1: SWIPE ==================== -->
+    <section id="view-swipe" class="space-y-5">
+      <!-- Active Person Switcher & Progress -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Swiping as:</span>
+          <div id="swipePersonPills" class="flex items-center gap-1.5 flex-wrap"></div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 text-xs font-medium text-slate-600">
+            <span id="swipeProgressText">0 / 6</span>
+            <div class="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="swipeProgressBar" class="h-full bg-gradient-to-r from-rose-500 to-amber-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+          <button id="btnResetMySwipes" type="button" title="Reset this person's swipes" class="text-xs font-medium text-slate-500 hover:text-rose-600 transition px-2 py-1 rounded-lg hover:bg-rose-50">
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Card Deck Container -->
+      <div class="relative max-w-md mx-auto">
+        <!-- Privacy Handoff Curtain (shown when switching people in pass-and-play) -->
+        <div id="handoffCurtain" class="hidden bg-white rounded-3xl border border-slate-200 shadow-lg p-8 text-center space-y-4 animate-pop">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="smartphone" class="w-8 h-8"></i>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-indigo-500">Pass &amp; Play Privacy</p>
+            <h2 id="handoffTitle" class="text-xl font-bold text-slate-900 mt-1">Pass to Alyx</h2>
+            <p class="text-sm text-slate-500 mt-1">Swipes stay hidden until everyone finishes so nobody influences the vote.</p>
+          </div>
+          <button id="btnRevealDeck" type="button" class="w-full py-3 px-5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white font-semibold shadow-md transition">
+            I'm Ready to Swipe
+          </button>
+        </div>
+
+        <!-- Swipe Stage -->
+        <div id="swipeStageWrap">
+          <div id="cardStack" class="relative h-[370px] sm:h-[400px] w-full flex items-center justify-center">
+            <!-- Cards injected by JS -->
+          </div>
+
+          <!-- Swipe Action Buttons -->
+          <div id="swipeControls" class="mt-5 flex items-center justify-center gap-4">
+            <button id="btnUndoSwipe" type="button" title="Undo last swipe" class="w-11 h-11 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:border-slate-300 shadow-sm flex items-center justify-center transition disabled:opacity-40">
+              <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+            </button>
+            <button id="btnSwipeLeft" type="button" title="Nope (Left Arrow)" class="w-16 h-16 rounded-full bg-white border-2 border-rose-200 text-rose-500 hover:bg-rose-50 hover:scale-105 active:scale-95 shadow-md flex items-center justify-center transition">
+              <i data-lucide="x" class="w-8 h-8"></i>
+            </button>
+            <button id="btnSwipeSuper" type="button" title="Super Like (+1 bonus weight, Up Arrow)" class="w-12 h-12 rounded-full bg-white border-2 border-amber-200 text-amber-500 hover:bg-amber-50 hover:scale-105 active:scale-95 shadow-md flex items-center justify-center transition">
+              <i data-lucide="star" class="w-6 h-6"></i>
+            </button>
+            <button id="btnSwipeRight" type="button" title="Yes! (Right Arrow)" class="w-16 h-16 rounded-full bg-white border-2 border-emerald-200 text-emerald-500 hover:bg-emerald-50 hover:scale-105 active:scale-95 shadow-md flex items-center justify-center transition">
+              <i data-lucide="heart" class="w-8 h-8"></i>
+            </button>
+          </div>
+          <p id="swipeHint" class="text-center text-xs text-slate-400 mt-3">
+            Drag card or use <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px]">←</kbd> Nope · <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px]">↑</kbd> Super Like (+1×) · <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px]">→</kbd> Yes
+          </p>
+        </div>
+      </div>
+
+      <!-- Mutual Matches Summary Strip -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <h3 class="text-sm font-bold text-slate-900">Mutual Matches</h3>
+            <span id="matchCountPill" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700">0</span>
+          </div>
+          <button id="btnGoToSpin" type="button" class="text-xs font-semibold text-rose-600 hover:text-rose-700 inline-flex items-center gap-1">
+            <span>Spin the Wheel</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <div id="matchesList" class="flex flex-wrap gap-2 text-xs text-slate-500">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: RANK & OPTIONS ==================== -->
+    <section id="view-options" class="hidden space-y-5">
+      <!-- Add Option Form -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Add a Decision Option</h2>
+            <p class="text-xs text-slate-500">Add choices, reorder priority, and set weight (1×–5×) to influence the spinner odds.</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] font-medium text-slate-400">Presets:</span>
+            <button data-preset="dinner" type="button" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">🍜 Dinner</button>
+            <button data-preset="movie" type="button" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">🎬 Movie Night</button>
+            <button data-preset="weekend" type="button" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">🌿 Weekend</button>
+          </div>
+        </div>
+
+        <form id="addOptionForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-2">
+            <label for="optEmoji" class="block text-[11px] font-semibold text-slate-500 mb-1">Icon</label>
+            <select id="optEmoji" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400">
+              <option value="🍕">🍕 Food</option>
+              <option value="🍜">🍜 Noodles</option>
+              <option value="🍣">🍣 Sushi</option>
+              <option value="🍔">🍔 Burger</option>
+              <option value="🌮">🌮 Tacos</option>
+              <option value="🎬">🎬 Movie</option>
+              <option value="🎮">🎮 Game</option>
+              <option value="🏖️">🏖️ Outdoors</option>
+              <option value="☕">☕ Cafe</option>
+              <option value="✈️">✈️ Trip</option>
+              <option value="🎲">🎲 Activity</option>
+              <option value="✨">✨ Other</option>
+            </select>
+          </div>
+          <div class="sm:col-span-4">
+            <label for="optTitle" class="block text-[11px] font-semibold text-slate-500 mb-1">Option Name *</label>
+            <input id="optTitle" type="text" required maxlength="60" placeholder="e.g. Korean BBQ" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400" />
+          </div>
+          <div class="sm:col-span-3">
+            <label for="optNote" class="block text-[11px] font-semibold text-slate-500 mb-1">Short Note</label>
+            <input id="optNote" type="text" maxlength="80" placeholder="Optional vibe or spot" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="optWeight" class="block text-[11px] font-semibold text-slate-500 mb-1">Weight (1–5×)</label>
+            <select id="optWeight" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-400">
+              <option value="1">1× Low</option>
+              <option value="2">2× Mild</option>
+              <option value="3" selected>3× Standard</option>
+              <option value="4">4× High</option>
+              <option value="5">5× Top Pick</option>
+            </select>
+          </div>
+          <div class="sm:col-span-1 flex items-end">
+            <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm shadow-sm flex items-center justify-center transition">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Ranked Options List -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Ranked Options &amp; Selection Weighting</h3>
+            <p class="text-xs text-slate-500">Top-ranked items get an automatic rank bonus (+0.5× for #1, +0.25× for #2) on top of their weight &amp; Super Likes.</p>
+          </div>
+          <button id="btnAutoSortWeight" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition">
+            Sort by Weight
+          </button>
+        </div>
+
+        <div id="optionsList" class="space-y-2.5">
+          <!-- Options rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SPIN & VOTE ==================== -->
+    <section id="view-spin" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left: Weighted Wheel -->
+        <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm flex flex-col items-center">
+          <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Weighted Decision Wheel</h2>
+              <p id="wheelPoolDesc" class="text-xs text-slate-500">Slice size = weight + rank bonus + super likes</p>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+              <button id="btnPoolMatches" type="button" class="px-2.5 py-1 rounded-lg transition">Matches Only</button>
+              <button id="btnPoolAll" type="button" class="px-2.5 py-1 rounded-lg transition">All Options</button>
+            </div>
+          </div>
+
+          <!-- Wheel Canvas + Pointer -->
+          <div class="relative w-full max-w-[330px] aspect-square flex items-center justify-center my-2">
+            <!-- Top Pointer -->
+            <div class="wheel-pointer absolute -top-2 left-1/2 -translate-x-1/2 z-10">
+              <svg width="30" height="34" viewBox="0 0 30 34" fill="none">
+                <path d="M15 32L2 6C1.2 4.3 2.4 2 4.3 2H25.7C27.6 2 28.8 4.3 28 6L15 32Z" fill="#0f172a" stroke="#ffffff" stroke-width="2.5"/>
+              </svg>
+            </div>
+            <canvas id="wheelCanvas" width="340" height="340" class="w-full h-full"></canvas>
+            <!-- Center Spin Hub -->
+            <button id="btnSpinCenter" type="button" class="absolute w-16 h-16 rounded-full bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-bold text-xs tracking-wider uppercase shadow-lg border-4 border-white flex items-center justify-center transition disabled:opacity-50">
+              SPIN
+            </button>
+          </div>
+
+          <button id="btnSpinMain" type="button" class="mt-4 w-full max-w-xs py-3 px-6 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Spin Weighted Wheel</span>
+          </button>
+
+          <!-- Odds Breakdown -->
+          <div id="wheelOddsList" class="w-full mt-5 pt-4 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Right: Spun Option Voting Panel & History -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- Voting Card -->
+          <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <i data-lucide="vote" class="w-4 h-4 text-rose-500"></i>
+                <span>Vote on Spun Option</span>
+              </h3>
+              <span id="voteStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">Waiting for spin</span>
+            </div>
+
+            <div id="spunVoteEmpty" class="py-8 text-center space-y-2">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                <i data-lucide="disc-3" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-medium text-slate-600">Spin the wheel to pick a contender</p>
+              <p class="text-xs text-slate-400">Everyone in the room gets to Approve or Veto the spun result before locking it in.</p>
+            </div>
+
+            <div id="spunVoteActive" class="hidden space-y-4 animate-pop">
+              <!-- Spun Result Banner -->
+              <div class="rounded-2xl bg-gradient-to-br from-rose-50 to-amber-50 border border-rose-200/70 p-4 text-center">
+                <div id="spunEmoji" class="text-4xl mb-1">🍜</div>
+                <h4 id="spunTitle" class="text-lg font-extrabold text-slate-900">Thai Takeaway</h4>
+                <p id="spunMeta" class="text-xs text-slate-600 mt-0.5">Weight 4× · 28% odds</p>
+              </div>
+
+              <!-- Per-Person Vote Rows -->
+              <div class="space-y-2">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Cast Votes</p>
+                <div id="spunVoterRows" class="space-y-2">
+                  <!-- Rendered by JS -->
+                </div>
+              </div>
+
+              <!-- Tally & Resolution Controls -->
+              <div id="spunOutcomeBox" class="rounded-2xl p-3.5 bg-slate-50 border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between text-xs font-semibold">
+                  <span id="spunTallyText" class="text-slate-700">0 / 2 voted</span>
+                  <span id="spunVerdictText" class="text-amber-600">Pending</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="btnLockDecision" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-40">
+                    Lock In Decision
+                  </button>
+                  <button id="btnVetoRespin" type="button" class="py-2.5 px-3 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold transition">
+                    Veto &amp; Re-spin
+                  </button>
+                </div>
+                <button id="btnRemoveAndRespin" type="button" class="w-full py-2 px-3 rounded-xl text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50/70 transition">
+                  Eliminate this option &amp; spin again
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Decision History -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-2.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Locked Decisions</h3>
+              <button id="btnClearHistory" type="button" class="text-[11px] font-medium text-slate-400 hover:text-rose-500 transition">Clear</button>
+            </div>
+            <div id="historyList" class="space-y-2 text-xs text-slate-500">
+              <p class="text-slate-400 italic">No locked decisions yet.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== SHARE & PEOPLE MODAL ==================== -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scroll shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-5 animate-pop">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Shared Room &amp; People</h2>
+          <p class="text-xs text-slate-500">Manage participants or sync swipes &amp; votes across devices.</p>
+        </div>
+        <button id="btnCloseShare" type="button" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Room Title -->
+      <div>
+        <label for="roomTitleInput" class="block text-xs font-semibold text-slate-600 mb-1">Decision Topic</label>
+        <input id="roomTitleInput" type="text" maxlength="50" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-400" />
+      </div>
+
+      <!-- Shared People Manager -->
+      <div class="space-y-2.5">
+        <label class="block text-xs font-semibold text-slate-600">Shared People</label>
+        <div id="peopleManagerList" class="space-y-2">
+          <!-- Populated by JS -->
+        </div>
+        <form id="addPersonForm" class="flex gap-2">
+          <input id="newPersonName" type="text" maxlength="24" placeholder="Add another person..." class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Add</button>
+        </form>
+      </div>
+
+      <!-- Cross-Device Sync Code -->
+      <div class="rounded-2xl bg-indigo-50/70 border border-indigo-200/70 p-4 space-y-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="share-2" class="w-4 h-4 text-indigo-600"></i>
+          <h3 class="text-sm font-bold text-indigo-950">Share with Your Partner</h3>
+        </div>
+        <p class="text-xs text-indigo-900/80 leading-relaxed">
+          Copy your <strong>Room Sync Code</strong> and send it to your partner. When they swipe or vote and send their code back, paste it below and tap <strong>Merge Votes</strong> so both sets of swipes combine seamlessly!
+        </p>
+
+        <div class="flex gap-2">
+          <button id="btnCopySyncCode" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Copy Sync Code</span>
+          </button>
+          <button id="btnCopySyncLink" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+            <span>Copy Share Link</span>
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-indigo-200/60 space-y-2">
+          <label for="importSyncInput" class="block text-[11px] font-semibold text-indigo-900">Paste Partner's Sync Code</label>
+          <textarea id="importSyncInput" rows="2" placeholder="Paste code here..." class="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400"></textarea>
+          <div class="flex gap-2">
+            <button id="btnMergeSync" type="button" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+              Merge Partner's Votes
+            </button>
+            <button id="btnReplaceSync" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition">
+              Load Full Room
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-200">
+    <div id="toastInner" class="px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2">
+      <span id="toastText">Saved</span>
+    </div>
+  </div>
+
+  <script>
+    // ==================== AUDIO SYNTH ====================
+    const AudioFX = (() => {
+      let ctx = null;
+      let enabled = true;
+      function getCtx() {
+        if (!ctx && (window.AudioContext || window.webkitAudioContext)) {
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+      function playTone(freq, dur = 0.08, type = 'sine', vol = 0.09) {
+        if (!enabled) return;
+        try {
+          const c = getCtx();
+          if (!c) return;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, c.currentTime);
+          gain.gain.setValueAtTime(vol, c.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start();
+          osc.stop(c.currentTime + dur);
+        } catch (_) {}
+      }
+      return {
+        get enabled() { return enabled; },
+        toggle() { enabled = !enabled; return enabled; },
+        swipeYes() { playTone(520, 0.08, 'triangle', 0.1); setTimeout(() => playTone(740, 0.12, 'triangle', 0.1), 55); },
+        swipeNo() { playTone(260, 0.1, 'sine', 0.08); setTimeout(() => playTone(190, 0.12, 'sine', 0.07), 55); },
+        superLike() { playTone(587, 0.08, 'triangle', 0.1); setTimeout(() => playTone(880, 0.09, 'triangle', 0.1), 60); setTimeout(() => playTone(1174, 0.16, 'triangle', 0.1), 120); },
+        tick() { playTone(700, 0.025, 'square', 0.03); },
+        win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.18, 'triangle', 0.11), i * 85)); }
+      };
+    })();
+
+    // ==================== PRESETS & DEFAULT STATE ====================
+    const PRESETS = {
+      dinner: {
+        topic: 'Date Night Dinner',
+        options: [
+          { id: 'opt_1', emoji: '🍜', title: 'Thai Takeaway', note: 'Pad See Ew & Green Curry on the couch', weight: 4 },
+          { id: 'opt_2', emoji: '🍣', title: 'Sushi Train', note: 'Salmon nigiri & spicy tuna rolls', weight: 4 },
+          { id: 'opt_3', emoji: '🍕', title: 'Woodfired Pizza', note: 'Margherita & pepperoni with garlic bread', weight: 3 },
+          { id: 'opt_4', emoji: '🍔', title: 'Burgers & Fries', note: 'Smash burgers and loaded shakes', weight: 3 },
+          { id: 'opt_5', emoji: '🌮', title: 'Tacos & Guac', note: 'Street-style tacos & corn chips', weight: 2 },
+          { id: 'opt_6', emoji: '🍝', title: 'Cook Pasta Together', note: 'Creamy garlic prawn linguine at home', weight: 5 }
+        ]
+      },
+      movie: {
+        topic: 'Movie Night Pick',
+        options: [
+          { id: 'mov_1', emoji: '🚀', title: 'Sci-Fi Thriller', note: 'Mind-bending space or cyberpunk', weight: 4 },
+          { id: 'mov_2', emoji: '😂', title: 'Comfort Comedy', note: 'Easy laughs, zero stress', weight: 4 },
+          { id: 'mov_3', emoji: '🕵️', title: 'Murder Mystery', note: 'Whodunit with plot twists', weight: 3 },
+          { id: 'mov_4', emoji: '🐉', title: 'Fantasy Epic', note: 'Big worldbuilding adventure', weight: 3 },
+          { id: 'mov_5', emoji: '🍿', title: '90s Action Classic', note: 'Nostalgic popcorn blockbuster', weight: 2 }
+        ]
+      },
+      weekend: {
+        topic: 'Weekend Plans',
+        options: [
+          { id: 'wk_1', emoji: '🏖️', title: 'Beach & Coffee Walk', note: 'Morning coastal stroll & iced lattes', weight: 4 },
+          { id: 'wk_2', emoji: '🎮', title: 'Co-op Gaming Marathon', note: 'Snacks, blankets, and split-screen', weight: 5 },
+          { id: 'wk_3', emoji: '🛍️', title: 'Local Markets', note: 'Browse stalls & grab brunch', weight: 3 },
+          { id: 'wk_4', emoji: '🎲', title: 'Board Game Cafe', note: 'Try a new strategy game together', weight: 4 },
+          { id: 'wk_5', emoji: '🌳', title: 'Botanic Park Picnic', note: 'Cheese platter & afternoon sun', weight: 3 }
+        ]
+      }
+    };
+
+    const WHEEL_COLORS = [
+      '#f43f5e', '#f59e0b', '#10b981', '#6366f1',
+      '#ec4899', '#14b8a6', '#8b5cf6', '#f97316',
+      '#06b6d4', '#84cc16'
+    ];
+
+    const PERSON_COLORS = [
+      'bg-rose-500', 'bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-cyan-500'
+    ];
+
+    const STORAGE_KEY = 'swipedecide_state_v1';
+    let broadcastChannel = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        broadcastChannel = new BroadcastChannel('swipedecide_sync');
+      }
+    } catch (_) {}
+
+    function createDefaultState() {
+      return {
+        topic: PRESETS.dinner.topic,
+        people: [
+          { id: 'p_1', name: 'Caden' },
+          { id: 'p_2', name: 'Alyx' }
+        ],
+        activePersonId: 'p_1',
+        options: JSON.parse(JSON.stringify(PRESETS.dinner.options)),
+        // swipes[personId][optionId] = 'yes' | 'no' | 'super'
+        swipes: { p_1: {}, p_2: {} },
+        swipeHistory: [], // for undo: { personId, optionId }
+        poolMode: 'all', // 'matches' | 'all'
+        spunOptionId: null,
+        // spunVotes[personId] = 'approve' | 'veto'
+        spunVotes: {},
+        lockedHistory: [] // { title, emoji, timestamp, votesSummary }
+      };
+    }
+
+    let state = createDefaultState();
+    let activeTab = 'swipe';
+    let isSpinning = false;
+    let wheelAngle = 0;
+    let showHandoffCurtain = false;
+
+    // ==================== PERSISTENCE & SYNC ====================
+    function encodeState(obj) {
+      const payload = {
+        topic: obj.topic,
+        people: obj.people,
+        options: obj.options,
+        swipes: obj.swipes,
+        poolMode: obj.poolMode,
+        spunOptionId: obj.spunOptionId,
+        spunVotes: obj.spunVotes,
+        lockedHistory: obj.lockedHistory
+      };
+      const json = JSON.stringify(payload);
+      return btoa(unescape(encodeURIComponent(json)));
+    }
+
+    function decodeState(code) {
+      const clean = code.trim().replace(/^.*#room=/, '');
+      const json = decodeURIComponent(escape(atob(clean)));
+      const parsed = JSON.parse(json);
+      if (!parsed || !Array.isArray(parsed.options) || !Array.isArray(parsed.people)) {
+        throw new Error('Invalid room code');
+      }
+      return parsed;
+    }
+
+    function saveState(broadcast = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+      if (broadcast && broadcastChannel) {
+        try { broadcastChannel.postMessage({ type: 'SYNC', state }); } catch (_) {}
+      }
+    }
+
+    function loadInitialState() {
+      // Check URL hash first for shared room link
+      try {
+        if (window.location.hash && window.location.hash.includes('room=')) {
+          const imported = decodeState(window.location.hash);
+          applyFullImport(imported);
+          showToast('Loaded shared room from link!');
+          return;
+        }
+      } catch (_) {}
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.options) && Array.isArray(parsed.people) && parsed.people.length > 0) {
+            state = Object.assign(createDefaultState(), parsed);
+            if (!state.people.some(p => p.id === state.activePersonId)) {
+              state.activePersonId = state.people[0].id;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (broadcastChannel) {
+      broadcastChannel.onmessage = (ev) => {
+        if (ev.data && ev.data.type === 'SYNC' && ev.data.state) {
+          state = Object.assign(createDefaultState(), ev.data.state);
+          renderAll();
+        }
+      };
+    }
+
+    function applyFullImport(imported) {
+      state.topic = imported.topic || 'Shared Decision';
+      state.people = imported.people.length ? imported.people : state.people;
+      state.options = imported.options;
+      state.swipes = imported.swipes || {};
+      state.people.forEach(p => { if (!state.swipes[p.id]) state.swipes[p.id] = {}; });
+      if (!state.people.some(p => p.id === state.activePersonId)) {
+        state.activePersonId = state.people[0].id;
+      }
+      state.poolMode = imported.poolMode || 'all';
+      state.spunOptionId = imported.spunOptionId || null;
+      state.spunVotes = imported.spunVotes || {};
+      state.lockedHistory = imported.lockedHistory || [];
+      saveState();
+    }
+
+    function mergeImportedState(imported) {
+      // Merge people
+      imported.people.forEach(ip => {
+        if (!state.people.some(p => p.id === ip.id)) {
+          state.people.push(ip);
+        }
+      });
+      // Merge options
+      imported.options.forEach(io => {
+        const existing = state.options.find(o => o.id === io.id);
+        if (!existing) state.options.push(io);
+      });
+      // Merge swipes per person (preserve existing swipes, add missing/new ones from partner)
+      Object.keys(imported.swipes || {}).forEach(pid => {
+        if (!state.swipes[pid]) state.swipes[pid] = {};
+        Object.assign(state.swipes[pid], imported.swipes[pid]);
+      });
+      // Merge spin votes if same spun option (or adopt spun option if none locally)
+      if (!state.spunOptionId && imported.spunOptionId) {
+        state.spunOptionId = imported.spunOptionId;
+        state.spunVotes = Object.assign({}, imported.spunVotes || {});
+      } else if (state.spunOptionId && imported.spunOptionId === state.spunOptionId) {
+        Object.assign(state.spunVotes, imported.spunVotes || {});
+      }
+      saveState();
+    }
+
+    // ==================== WEIGHTING & MATCH MATH ====================
+    function getEffectiveWeight(option, rankIndex) {
+      const base = Math.max(1, Number(option.weight) || 1);
+      // Rank bonus: #1 gets +0.5, #2 gets +0.25
+      const rankBonus = rankIndex === 0 ? 0.5 : rankIndex === 1 ? 0.25 : 0;
+      // Super-like bonus: +1 for each person who super-liked
+      let superBonus = 0;
+      state.people.forEach(p => {
+        if (state.swipes[p.id] && state.swipes[p.id][option.id] === 'super') {
+          superBonus += 1;
+        }
+      });
+      return Number((base + rankBonus + superBonus).toFixed(2));
+    }
+
+    function isMutualMatch(optionId) {
+      if (state.people.length === 0) return false;
+      return state.people.every(p => {
+        const v = state.swipes[p.id] && state.swipes[p.id][optionId];
+        return v === 'yes' || v === 'super';
+      });
+    }
+
+    function getWheelPool() {
+      const matches = state.options.filter(o => isMutualMatch(o.id));
+      if (state.poolMode === 'matches' && matches.length > 0) {
+        return { items: matches, usingMatches: true, matchCount: matches.length };
+      }
+      return { items: state.options, usingMatches: false, matchCount: matches.length };
+    }
+
+    function getPoolWithWeights() {
+      const { items, usingMatches, matchCount } = getWheelPool();
+      const enriched = items.map(opt => {
+        const rankIdx = state.options.findIndex(o => o.id === opt.id);
+        const eff = getEffectiveWeight(opt, rankIdx);
+        return { ...opt, rankIdx, effWeight: eff };
+      });
+      const total = enriched.reduce((sum, x) => sum + x.effWeight, 0);
+      return {
+        items: enriched.map(x => ({
+          ...x,
+          pct: total > 0 ? (x.effWeight / total) * 100 : 0
+        })),
+        totalWeight: total,
+        usingMatches,
+        matchCount
+      };
+    }
+
+    // ==================== TOAST & CLIPBOARD ====================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (_) {
+        showToast('Copy failed — select manually');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ==================== TAB SWITCHING ====================
+    function switchTab(tab) {
+      activeTab = tab;
+      ['swipe', 'options', 'spin'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition ${
+          active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+        }`;
+      });
+      if (tab === 'spin') {
+        drawWheel();
+      }
+      lucide.createIcons();
+    }
+
+    // ==================== RENDER: HEADER ====================
+    function renderHeader() {
+      document.getElementById('roomSubtitle').textContent = `${state.topic} · ${state.people.length} ${state.people.length === 1 ? 'person' : 'people'}`;
+      document.getElementById('peopleCountBadge').textContent = state.people.length;
+      const soundBtn = document.getElementById('btnToggleSound');
+      soundBtn.innerHTML = `<i data-lucide="${AudioFX.enabled ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
+    }
+
+    // ==================== RENDER: SWIPE TAB ====================
+    function getRemainingOptionsFor(personId) {
+      const sw = state.swipes[personId] || {};
+      return state.options.filter(o => !sw[o.id]);
+    }
+
+    function renderSwipeTab() {
+      // Person pills
+      const pillsWrap = document.getElementById('swipePersonPills');
+      pillsWrap.innerHTML = '';
+      state.people.forEach((p, idx) => {
+        const swCount = Object.keys(state.swipes[p.id] || {}).filter(id => state.options.some(o => o.id === id)).length;
+        const done = state.options.length > 0 && swCount >= state.options.length;
+        const isActive = p.id === state.activePersonId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+          isActive
+            ? 'bg-slate-900 text-white shadow-sm'
+            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+        }`;
+        btn.innerHTML = `
+          <span class="w-2 h-2 rounded-full ${PERSON_COLORS[idx % PERSON_COLORS.length]}"></span>
+          <span>${escapeHtml(p.name)}</span>
+          ${done ? '<span class="text-emerald-400">✓</span>' : ''}
+        `;
+        btn.addEventListener('click', () => {
+          if (p.id !== state.activePersonId) {
+            state.activePersonId = p.id;
+            showHandoffCurtain = true;
+            saveState(false);
+            renderSwipeTab();
+          }
+        });
+        pillsWrap.appendChild(btn);
+      });
+
+      // Progress
+      const remaining = getRemainingOptionsFor(state.activePersonId);
+      const total = state.options.length;
+      const doneCount = total - remaining.length;
+      document.getElementById('swipeProgressText').textContent = `${doneCount} / ${total}`;
+      const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+      document.getElementById('swipeProgressBar').style.width = `${pct}%`;
+
+      // Privacy curtain vs stage
+      const activePerson = state.people.find(p => p.id === state.activePersonId) || state.people[0];
+      const curtain = document.getElementById('handoffCurtain');
+      const stageWrap = document.getElementById('swipeStageWrap');
+      if (showHandoffCurtain && remaining.length > 0) {
+        curtain.classList.remove('hidden');
+        stageWrap.classList.add('hidden');
+        document.getElementById('handoffTitle').textContent = `Pass to ${activePerson.name}`;
+      } else {
+        curtain.classList.add('hidden');
+        stageWrap.classList.remove('hidden');
+        renderCardStack(remaining, activePerson);
+      }
+
+      // Undo button state
+      const canUndo = state.swipeHistory.some(h => h.personId === state.activePersonId);
+      document.getElementById('btnUndoSwipe').disabled = !canUndo;
+
+      // Matches strip
+      const matches = state.options.filter(o => isMutualMatch(o.id));
+      document.getElementById('matchCountPill').textContent = matches.length;
+      const matchesList = document.getElementById('matchesList');
+      if (matches.length === 0) {
+        matchesList.innerHTML = `<span class="text-slate-400">No mutual matches yet — have everyone swipe right on options they like!</span>`;
+      } else {
+        matchesList.innerHTML = matches.map(m => {
+          const rankIdx = state.options.findIndex(o => o.id === m.id);
+          const eff = getEffectiveWeight(m, rankIdx);
+          return `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-900 font-semibold">
+            <span>${m.emoji}</span>
+            <span>${escapeHtml(m.title)}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-white/80 text-emerald-700">${eff}×</span>
+          </span>`;
+        }).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function renderCardStack(remaining, activePerson) {
+      const stack = document.getElementById('cardStack');
+      const controls = document.getElementById('swipeControls');
+      const hint = document.getElementById('swipeHint');
+      stack.innerHTML = '';
+
+      if (state.options.length === 0) {
+        controls.classList.add('hidden');
+        hint.classList.add('hidden');
+        stack.innerHTML = `
+          <div class="w-full bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3 shadow-sm">
+            <div class="text-4xl">📝</div>
+            <h3 class="text-lg font-bold text-slate-900">No options yet</h3>
+            <p class="text-sm text-slate-500">Head to Rank &amp; Options to add choices to swipe on.</p>
+            <button id="btnEmptyAddOpt" type="button" class="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold transition">Add Options</button>
+          </div>
+        `;
+        document.getElementById('btnEmptyAddOpt').addEventListener('click', () => switchTab('options'));
+        return;
+      }
+
+      if (remaining.length === 0) {
+        controls.classList.add('hidden');
+        hint.classList.add('hidden');
+        // Find next person who hasn't finished
+        const nextPerson = state.people.find(p => getRemainingOptionsFor(p.id).length > 0);
+        const matches = state.options.filter(o => isMutualMatch(o.id));
+        stack.innerHTML = `
+          <div class="w-full bg-white rounded-3xl border border-slate-200 p-7 text-center space-y-4 shadow-md animate-pop">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-3xl">🎉</div>
+            <div>
+              <h3 class="text-xl font-bold text-slate-900">${escapeHtml(activePerson.name)} is all done!</h3>
+              <p class="text-sm text-slate-500 mt-1">
+                ${nextPerson
+                  ? `Pass the screen to <strong>${escapeHtml(nextPerson.name)}</strong> or share your Sync Code.`
+                  : `Everyone has swiped! You have <strong>${matches.length} mutual ${matches.length === 1 ? 'match' : 'matches'}</strong>.`}
+              </p>
+            </div>
+            <div class="flex flex-col gap-2 pt-1">
+              ${nextPerson
+                ? `<button id="btnPassNext" type="button" class="w-full py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition">Pass to ${escapeHtml(nextPerson.name)}</button>`
+                : `<button id="btnDoneToSpin" type="button" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white font-semibold text-sm shadow-md transition">Spin the Weighted Wheel</button>`
+              }
+              <button id="btnDoneShare" type="button" class="w-full py-2.5 px-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition">Share Sync Code with Partner</button>
+            </div>
+          </div>
+        `;
+        const passBtn = document.getElementById('btnPassNext');
+        if (passBtn && nextPerson) {
+          passBtn.addEventListener('click', () => {
+            state.activePersonId = nextPerson.id;
+            showHandoffCurtain = true;
+            saveState(false);
+            renderSwipeTab();
+          });
+        }
+        const spinBtn = document.getElementById('btnDoneToSpin');
+        if (spinBtn) {
+          spinBtn.addEventListener('click', () => {
+            if (matches.length > 0) state.poolMode = 'matches';
+            saveState();
+            switchTab('spin');
+            renderSpinTab();
+          });
+        }
+        document.getElementById('btnDoneShare').addEventListener('click', openShareModal);
+        return;
+      }
+
+      controls.classList.remove('hidden');
+      hint.classList.remove('hidden');
+
+      // Render up to top 3 cards (back to front)
+      const visible = remaining.slice(0, 3).reverse();
+      const totalWeight = state.options.reduce((s, o, i) => s + getEffectiveWeight(o, i), 0);
+
+      visible.forEach((opt, idx) => {
+        const isTop = idx === visible.length - 1;
+        const depth = visible.length - 1 - idx; // 0 = top, 1 = second, 2 = third
+        const rankIdx = state.options.findIndex(o => o.id === opt.id);
+        const effWeight = getEffectiveWeight(opt, rankIdx);
+        const chancePct = totalWeight > 0 ? Math.round((effWeight / totalWeight) * 100) : 0;
+
+        const card = document.createElement('div');
+        card.className = `swipe-card absolute inset-0 rounded-3xl bg-white border border-slate-200/90 shadow-xl p-6 flex flex-col justify-between ${isTop ? 'cursor-grab z-20' : 'pointer-events-none'}`;
+        card.style.transform = `translateY(${depth * 10}px) scale(${1 - depth * 0.045})`;
+        card.style.opacity = isTop ? '1' : `${0.85 - depth * 0.25}`;
+        card.style.zIndex = `${10 + idx}`;
+
+        card.innerHTML = `
+          <!-- Swipe Stamps -->
+          <div class="stamp stamp-yes absolute top-6 left-6 border-4 border-emerald-500 text-emerald-500 font-black text-2xl px-3 py-1 rounded-xl -rotate-12 tracking-wider">YES!</div>
+          <div class="stamp stamp-no absolute top-6 right-6 border-4 border-rose-500 text-rose-500 font-black text-2xl px-3 py-1 rounded-xl rotate-12 tracking-wider">NOPE</div>
+          <div class="stamp stamp-super absolute bottom-20 left-1/2 -translate-x-1/2 border-4 border-amber-500 text-amber-500 bg-white/90 font-black text-xl px-3 py-1 rounded-xl tracking-wider whitespace-nowrap">★ SUPER +1×</div>
+
+          <!-- Top Meta -->
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">Rank #${rankIdx + 1}</span>
+            <span class="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-700 text-xs font-bold">${effWeight}× weight · ${chancePct}%</span>
+          </div>
+
+          <!-- Center Visual -->
+          <div class="text-center space-y-3 my-auto py-4">
+            <div class="w-24 h-24 mx-auto rounded-3xl bg-gradient-to-br from-rose-50 via-amber-50 to-indigo-50 border border-slate-100 flex items-center justify-center text-6xl shadow-inner">
+              ${opt.emoji}
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">${escapeHtml(opt.title)}</h2>
+            <p class="text-sm text-slate-500 max-w-xs mx-auto">${opt.note ? escapeHtml(opt.note) : 'Swipe right if you are in, or left to pass.'}</p>
+          </div>
+
+          <!-- Weight Stars Footer -->
+          <div class="flex items-center justify-center gap-1 pt-2 border-t border-slate-100">
+            ${[1, 2, 3, 4, 5].map(n => `
+              <span class="text-base ${n <= opt.weight ? 'text-amber-400' : 'text-slate-200'}">★</span>
+            `).join('')}
+          </div>
+        `;
+
+        if (isTop) {
+          attachDragHandlers(card, opt.id);
+        }
+        stack.appendChild(card);
+      });
+    }
+
+    function attachDragHandlers(card, optionId) {
+      let startX = 0, startY = 0, dx = 0, dy = 0, dragging = false;
+      const yesStamp = card.querySelector('.stamp-yes');
+      const noStamp = card.querySelector('.stamp-no');
+      const superStamp = card.querySelector('.stamp-super');
+
+      function onStart(e) {
+        dragging = true;
+        card.classList.add('dragging');
+        const pt = e.touches ? e.touches[0] : e;
+        startX = pt.clientX;
+        startY = pt.clientY;
+        dx = 0; dy = 0;
+      }
+
+      function onMove(e) {
+        if (!dragging) return;
+        const pt = e.touches ? e.touches[0] : e;
+        dx = pt.clientX - startX;
+        dy = pt.clientY - startY;
+        const rot = dx * 0.065;
+        card.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg)`;
+
+        yesStamp.style.opacity = dx > 25 ? Math.min(1, (dx - 25) / 80) : 0;
+        noStamp.style.opacity = dx < -25 ? Math.min(1, (-dx - 25) / 80) : 0;
+        superStamp.style.opacity = (dy < -40 && Math.abs(dx) < 80) ? Math.min(1, (-dy - 40) / 70) : 0;
+      }
+
+      function onEnd() {
+        if (!dragging) return;
+        dragging = false;
+        card.classList.remove('dragging');
+        if (dx > 95) {
+          animateSwipeOut(card, optionId, 'yes');
+        } else if (dx < -95) {
+          animateSwipeOut(card, optionId, 'no');
+        } else if (dy < -95 && Math.abs(dx) < 90) {
+          animateSwipeOut(card, optionId, 'super');
+        } else {
+          card.style.transform = 'translate(0px, 0px) rotate(0deg)';
+          yesStamp.style.opacity = 0;
+          noStamp.style.opacity = 0;
+          superStamp.style.opacity = 0;
+        }
+      }
+
+      card.addEventListener('mousedown', onStart);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onEnd);
+      card.addEventListener('touchstart', onStart, { passive: true });
+      card.addEventListener('touchmove', onMove, { passive: true });
+      card.addEventListener('touchend', onEnd);
+
+      // Clean up window listeners when card is removed
+      card._cleanup = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onEnd);
+      };
+    }
+
+    function animateSwipeOut(card, optionId, decision) {
+      if (card._cleanup) card._cleanup();
+      if (decision === 'yes') {
+        card.style.transform = 'translate(420px, 30px) rotate(24deg)';
+        AudioFX.swipeYes();
+      } else if (decision === 'no') {
+        card.style.transform = 'translate(-420px, 30px) rotate(-24deg)';
+        AudioFX.swipeNo();
+      } else {
+        card.style.transform = 'translate(0px, -420px) scale(1.06)';
+        AudioFX.superLike();
+      }
+      card.style.opacity = '0';
+      setTimeout(() => recordSwipe(optionId, decision), 200);
+    }
+
+    function triggerTopCardSwipe(decision) {
+      if (activeTab !== 'swipe' || showHandoffCurtain) return;
+      const remaining = getRemainingOptionsFor(state.activePersonId);
+      if (remaining.length === 0) return;
+      const topCard = document.querySelector('#cardStack .swipe-card:last-child');
+      if (topCard) {
+        animateSwipeOut(topCard, remaining[0].id, decision);
+      } else {
+        recordSwipe(remaining[0].id, decision);
+      }
+    }
+
+    function recordSwipe(optionId, decision) {
+      if (!state.swipes[state.activePersonId]) state.swipes[state.activePersonId] = {};
+      state.swipes[state.activePersonId][optionId] = decision;
+      state.swipeHistory.push({ personId: state.activePersonId, optionId });
+      saveState();
+
+      // Celebrate if this swipe just completed a mutual match!
+      if ((decision === 'yes' || decision === 'super') && isMutualMatch(optionId) && state.people.length > 1) {
+        const opt = state.options.find(o => o.id === optionId);
+        if (opt) showToast(`Mutual Match: ${opt.emoji} ${opt.title}!`);
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 45, spread: 60, origin: { y: 0.7 } });
+        }
+      }
+      renderSwipeTab();
+      renderOptionsTab();
+    }
+
+    function undoLastSwipe() {
+      for (let i = state.swipeHistory.length - 1; i >= 0; i--) {
+        if (state.swipeHistory[i].personId === state.activePersonId) {
+          const item = state.swipeHistory.splice(i, 1)[0];
+          if (state.swipes[item.personId]) {
+            delete state.swipes[item.personId][item.optionId];
+          }
+          saveState();
+          renderSwipeTab();
+          renderOptionsTab();
+          showToast('Undid last swipe');
+          return;
+        }
+      }
+    }
+
+    // ==================== RENDER: OPTIONS & RANKING TAB ====================
+    function renderOptionsTab() {
+      const list = document.getElementById('optionsList');
+      list.innerHTML = '';
+
+      if (state.options.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-sm text-slate-400">No options yet. Add one above or pick a preset!</div>`;
+        return;
+      }
+
+      const totalWeight = state.options.reduce((s, o, i) => s + getEffectiveWeight(o, i), 0);
+
+      state.options.forEach((opt, idx) => {
+        const effWeight = getEffectiveWeight(opt, idx);
+        const pct = totalWeight > 0 ? ((effWeight / totalWeight) * 100).toFixed(1) : '0.0';
+        const matched = isMutualMatch(opt.id);
+
+        const row = document.createElement('div');
+        row.className = `rounded-2xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
+          matched ? 'bg-emerald-50/40 border-emerald-200' : 'bg-slate-50/60 border-slate-200/80'
+        }`;
+
+        // Swipe pills per person
+        const swipeBadges = state.people.map(p => {
+          const v = state.swipes[p.id] && state.swipes[p.id][opt.id];
+          if (v === 'super') return `<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">${escapeHtml(p.name)} ★</span>`;
+          if (v === 'yes') return `<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-bold">${escapeHtml(p.name)} ✓</span>`;
+          if (v === 'no') return `<span class="px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-bold">${escapeHtml(p.name)} ✕</span>`;
+          return `<span class="px-1.5 py-0.5 rounded-md bg-slate-200/70 text-slate-500 text-[10px] font-medium">${escapeHtml(p.name)} ·</span>`;
+        }).join('');
+
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <!-- Rank Reorder -->
+            <div class="flex flex-col items-center gap-0.5 shrink-0">
+              <button data-act="up" data-id="${opt.id}" type="button" ${idx === 0 ? 'disabled' : ''} class="p-0.5 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-25">
+                <i data-lucide="chevron-up" class="w-4 h-4"></i>
+              </button>
+              <span class="text-[11px] font-extrabold text-slate-500">#${idx + 1}</span>
+              <button data-act="down" data-id="${opt.id}" type="button" ${idx === state.options.length - 1 ? 'disabled' : ''} class="p-0.5 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-25">
+                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-center text-2xl shrink-0 shadow-xs">
+              ${opt.emoji}
+            </div>
+
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(opt.title)}</span>
+                ${matched ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-500 text-white text-[10px] font-bold uppercase tracking-wide">Match</span>' : ''}
+              </div>
+              ${opt.note ? `<p class="text-xs text-slate-500 truncate">${escapeHtml(opt.note)}</p>` : ''}
+              <div class="flex items-center gap-1.5 flex-wrap mt-1">
+                ${swipeBadges}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/60">
+            <!-- Weight Selector -->
+            <div class="flex flex-col items-start sm:items-end gap-1">
+              <div class="flex items-center gap-1">
+                ${[1, 2, 3, 4, 5].map(w => `
+                  <button data-act="weight" data-id="${opt.id}" data-val="${w}" type="button" class="w-6 h-6 rounded-lg text-xs font-bold transition ${
+                    opt.weight === w
+                      ? 'bg-amber-500 text-white shadow-xs'
+                      : 'bg-white border border-slate-200 text-slate-500 hover:border-amber-300'
+                  }">${w}</button>
+                `).join('')}
+              </div>
+              <span class="text-[11px] font-semibold text-slate-500">${effWeight}× eff · <span class="text-rose-600">${pct}%</span></span>
+            </div>
+
+            <!-- Remove Button -->
+            <button data-act="remove" data-id="${opt.id}" type="button" title="Remove option" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+
+        list.appendChild(row);
+      });
+
+      // Delegate button clicks
+      list.querySelectorAll('button[data-act]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.act;
+          const id = btn.dataset.id;
+          const idx = state.options.findIndex(o => o.id === id);
+          if (idx === -1) return;
+
+          if (act === 'up' && idx > 0) {
+            [state.options[idx - 1], state.options[idx]] = [state.options[idx], state.options[idx - 1]];
+          } else if (act === 'down' && idx < state.options.length - 1) {
+            [state.options[idx + 1], state.options[idx]] = [state.options[idx], state.options[idx + 1]];
+          } else if (act === 'weight') {
+            state.options[idx].weight = Number(btn.dataset.val);
+          } else if (act === 'remove') {
+            state.options.splice(idx, 1);
+            state.people.forEach(p => { if (state.swipes[p.id]) delete state.swipes[p.id][id]; });
+            if (state.spunOptionId === id) {
+              state.spunOptionId = null;
+              state.spunVotes = {};
+            }
+            showToast('Option removed');
+          }
+          saveState();
+          renderAll();
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    // ==================== RENDER: SPIN & VOTE TAB ====================
+    function renderSpinTab() {
+      const pool = getPoolWithWeights();
+
+      // Pool toggle styles
+      const btnMatches = document.getElementById('btnPoolMatches');
+      const btnAll = document.getElementById('btnPoolAll');
+      btnMatches.textContent = `Matches (${pool.matchCount})`;
+      btnMatches.className = `px-2.5 py-1 rounded-lg transition ${
+        state.poolMode === 'matches' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+      }`;
+      btnAll.className = `px-2.5 py-1 rounded-lg transition ${
+        state.poolMode === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+      }`;
+
+      document.getElementById('wheelPoolDesc').textContent =
+        state.poolMode === 'matches' && pool.matchCount === 0
+          ? 'No mutual matches yet — showing All Options'
+          : pool.usingMatches
+            ? `Spinning ${pool.items.length} mutual matches (weighted by rank & super likes)`
+            : `Spinning all ${pool.items.length} options (weighted by rank & super likes)`;
+
+      // Spin buttons disabled if empty
+      const disableSpin = isSpinning || pool.items.length === 0;
+      document.getElementById('btnSpinMain').disabled = disableSpin;
+      document.getElementById('btnSpinCenter').disabled = disableSpin;
+
+      // Odds legend
+      const oddsList = document.getElementById('wheelOddsList');
+      oddsList.innerHTML = pool.items.map((item, i) => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${WHEEL_COLORS[i % WHEEL_COLORS.length]}"></span>
+            <span class="truncate font-medium text-slate-700">${item.emoji} ${escapeHtml(item.title)}</span>
+          </div>
+          <span class="font-bold text-slate-900 shrink-0">${item.pct.toFixed(0)}%</span>
+        </div>
+      `).join('');
+
+      drawWheel();
+      renderSpunVotePanel();
+      renderHistory();
+      lucide.createIcons();
+    }
+
+    function drawWheel() {
+      const canvas = document.getElementById('wheelCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const size = 340;
+      if (canvas.width !== size * dpr) {
+        canvas.width = size * dpr;
+        canvas.height = size * dpr;
+      }
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size / 2 - 10;
+      const { items, totalWeight } = getPoolWithWeights();
+
+      if (items.length === 0 || totalWeight <= 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fill();
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Add options to spin', cx, cy + 5);
+        ctx.restore();
+        return;
+      }
+
+      let startAngle = wheelAngle;
+      items.forEach((item, idx) => {
+        const sliceAngle = (item.effWeight / totalWeight) * Math.PI * 2;
+        const endAngle = startAngle + sliceAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = WHEEL_COLORS[idx % WHEEL_COLORS.length];
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // Label
+        const midAngle = startAngle + sliceAngle / 2;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(midAngle);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 12px Inter, sans-serif';
+        const label = `${item.emoji} ${item.title.length > 13 ? item.title.slice(0, 12) + '…' : item.title}`;
+        if (sliceAngle > 0.22) {
+          ctx.fillText(label, radius - 16, 4);
+        } else {
+          ctx.fillText(item.emoji, radius - 14, 4);
+        }
+        ctx.restore();
+
+        startAngle = endAngle;
+      });
+
+      // Outer ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function spinWheel() {
+      const { items, totalWeight } = getPoolWithWeights();
+      if (isSpinning || items.length === 0 || totalWeight <= 0) return;
+
+      isSpinning = true;
+      document.getElementById('btnSpinMain').disabled = true;
+      document.getElementById('btnSpinCenter').disabled = true;
+
+      // Pick winner by exact weighted random
+      let r = Math.random() * totalWeight;
+      let winnerIdx = 0;
+      let cumStart = 0;
+      let winnerSlice = 0;
+      for (let i = 0; i < items.length; i++) {
+        const slice = (items[i].effWeight / totalWeight) * Math.PI * 2;
+        if (r <= items[i].effWeight || i === items.length - 1) {
+          winnerIdx = i;
+          winnerSlice = slice;
+          break;
+        }
+        r -= items[i].effWeight;
+        cumStart += slice;
+      }
+
+      // Pointer sits at -Math.PI/2 (12 o'clock). We want the random point inside winner's slice to land at -Math.PI/2.
+      const offsetInSlice = winnerSlice * (0.2 + Math.random() * 0.6);
+      const targetSliceAngle = cumStart + offsetInSlice;
+      const desiredMod = ((-Math.PI / 2) - targetSliceAngle) % (Math.PI * 2);
+      const currentMod = wheelAngle % (Math.PI * 2);
+      let delta = desiredMod - currentMod;
+      if (delta < 0) delta += Math.PI * 2;
+
+      const extraSpins = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+      const totalDelta = extraSpins + delta;
+      const startAngle = wheelAngle;
+      const duration = 3600;
+      const startTime = performance.now();
+      let lastTickBucket = 0;
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        // Cubic ease-out
+        const eased = 1 - Math.pow(1 - t, 3);
+        wheelAngle = startAngle + totalDelta * eased;
+
+        const tickBucket = Math.floor(wheelAngle / 0.35);
+        if (tickBucket !== lastTickBucket) {
+          lastTickBucket = tickBucket;
+          AudioFX.tick();
+        }
+
+        drawWheel();
+
+        if (t < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          isSpinning = false;
+          const winner = items[winnerIdx];
+          state.spunOptionId = winner.id;
+          state.spunVotes = {};
+          saveState();
+          AudioFX.win();
+          if (typeof confetti === 'function') {
+            confetti({ particleCount: 70, spread: 75, origin: { y: 0.6 } });
+          }
+          renderSpinTab();
+          showToast(`Landed on ${winner.emoji} ${winner.title}! Cast your votes.`);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    function renderSpunVotePanel() {
+      const emptyEl = document.getElementById('spunVoteEmpty');
+      const activeEl = document.getElementById('spunVoteActive');
+      const badge = document.getElementById('voteStatusBadge');
+
+      const opt = state.options.find(o => o.id === state.spunOptionId);
+      if (!opt) {
+        emptyEl.classList.remove('hidden');
+        activeEl.classList.add('hidden');
+        badge.textContent = 'Waiting for spin';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      activeEl.classList.remove('hidden');
+
+      const pool = getPoolWithWeights();
+      const poolItem = pool.items.find(x => x.id === opt.id);
+      const rankIdx = state.options.findIndex(o => o.id === opt.id);
+      const eff = getEffectiveWeight(opt, rankIdx);
+
+      document.getElementById('spunEmoji').textContent = opt.emoji;
+      document.getElementById('spunTitle').textContent = opt.title;
+      document.getElementById('spunMeta').textContent = `Rank #${rankIdx + 1} · ${eff}× weight${poolItem ? ` · ${poolItem.pct.toFixed(0)}% odds` : ''}`;
+
+      // Voter rows
+      const rows = document.getElementById('spunVoterRows');
+      rows.innerHTML = '';
+      let approves = 0;
+      let vetoes = 0;
+
+      state.people.forEach((p, idx) => {
+        const vote = state.spunVotes[p.id];
+        if (vote === 'approve') approves++;
+        if (vote === 'veto') vetoes++;
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70';
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-full ${PERSON_COLORS[idx % PERSON_COLORS.length]} text-white text-xs font-bold flex items-center justify-center shrink-0">
+              ${escapeHtml(p.name.charAt(0).toUpperCase())}
+            </span>
+            <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(p.name)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button data-vote="approve" data-pid="${p.id}" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+              vote === 'approve'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'bg-white border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-700'
+            }">👍 Approve</button>
+            <button data-vote="veto" data-pid="${p.id}" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+              vote === 'veto'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'bg-white border border-slate-200 text-slate-600 hover:border-rose-300 hover:text-rose-700'
+            }">👎 Veto</button>
+          </div>
+        `;
+        rows.appendChild(row);
+      });
+
+      rows.querySelectorAll('button[data-vote]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pid = btn.dataset.pid;
+          const val = btn.dataset.vote;
+          state.spunVotes[pid] = state.spunVotes[pid] === val ? undefined : val;
+          if (!state.spunVotes[pid]) delete state.spunVotes[pid];
+          if (val === 'approve') AudioFX.swipeYes(); else AudioFX.swipeNo();
+          saveState();
+          renderSpunVotePanel();
+        });
+      });
+
+      const totalPeople = state.people.length;
+      const votedCount = approves + vetoes;
+      document.getElementById('spunTallyText').textContent = `${approves} Approve · ${vetoes} Veto (${votedCount}/${totalPeople})`;
+
+      const verdictEl = document.getElementById('spunVerdictText');
+      const lockBtn = document.getElementById('btnLockDecision');
+
+      if (approves === totalPeople && totalPeople > 0) {
+        badge.textContent = 'Unanimous!';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+        verdictEl.textContent = 'Everyone approves!';
+        verdictEl.className = 'text-emerald-600 font-bold';
+        lockBtn.disabled = false;
+      } else if (vetoes > 0) {
+        badge.textContent = 'Vetoed';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700';
+        verdictEl.textContent = 'Re-spin recommended';
+        verdictEl.className = 'text-rose-600 font-bold';
+        lockBtn.disabled = approves <= vetoes;
+      } else {
+        badge.textContent = 'Voting open';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800';
+        verdictEl.textContent = `Waiting on ${totalPeople - votedCount} ${totalPeople - votedCount === 1 ? 'vote' : 'votes'}`;
+        verdictEl.className = 'text-amber-600';
+        lockBtn.disabled = approves === 0;
+      }
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      if (!state.lockedHistory.length) {
+        list.innerHTML = `<p class="text-slate-400 italic">No locked decisions yet.</p>`;
+        return;
+      }
+      list.innerHTML = state.lockedHistory.slice(0, 6).map(h => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base">${h.emoji}</span>
+            <div class="truncate">
+              <div class="font-semibold text-slate-800 truncate">${escapeHtml(h.title)}</div>
+              <div class="text-[10px] text-slate-400">${escapeHtml(h.votesSummary)} · ${escapeHtml(h.time)}</div>
+            </div>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">Locked</span>
+        </div>
+      `).join('');
+    }
+
+    // ==================== SHARE & PEOPLE MODAL ====================
+    function openShareModal() {
+      document.getElementById('roomTitleInput').value = state.topic;
+      renderPeopleManager();
+      document.getElementById('shareModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeShareModal() {
+      document.getElementById('shareModal').classList.add('hidden');
+    }
+
+    function renderPeopleManager() {
+      const wrap = document.getElementById('peopleManagerList');
+      wrap.innerHTML = '';
+      state.people.forEach((p, idx) => {
+        const swCount = Object.keys(state.swipes[p.id] || {}).filter(id => state.options.some(o => o.id === id)).length;
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200/80';
+        row.innerHTML = `
+          <div class="flex items-center gap-2 flex-1 min-w-0">
+            <span class="w-7 h-7 rounded-full ${PERSON_COLORS[idx % PERSON_COLORS.length]} text-white text-xs font-bold flex items-center justify-center shrink-0">
+              ${escapeHtml(p.name.charAt(0).toUpperCase())}
+            </span>
+            <input data-pid="${p.id}" type="text" value="${escapeHtml(p.name)}" maxlength="24" class="person-rename-input bg-transparent text-sm font-semibold text-slate-800 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-300 rounded-lg px-2 py-1 w-full" />
+          </div>
+          <span class="text-[11px] text-slate-400 shrink-0">${swCount}/${state.options.length} swiped</span>
+          <button data-remove-pid="${p.id}" type="button" ${state.people.length <= 1 ? 'disabled' : ''} class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-25">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        `;
+        wrap.appendChild(row);
+      });
+
+      wrap.querySelectorAll('.person-rename-input').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const person = state.people.find(x => x.id === inp.dataset.pid);
+          const trimmed = inp.value.trim();
+          if (person && trimmed) {
+            person.name = trimmed;
+            saveState();
+            renderAll();
+          } else if (person) {
+            inp.value = person.name;
+          }
+        });
+      });
+
+      wrap.querySelectorAll('button[data-remove-pid]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.people.length <= 1) return;
+          const pid = btn.dataset.removePid;
+          state.people = state.people.filter(x => x.id !== pid);
+          delete state.swipes[pid];
+          delete state.spunVotes[pid];
+          if (state.activePersonId === pid) state.activePersonId = state.people[0].id;
+          saveState();
+          renderPeopleManager();
+          renderAll();
+        });
+      });
+      lucide.createIcons();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderSwipeTab();
+      renderOptionsTab();
+      renderSpinTab();
+    }
+
+    // ==================== EVENT WIRING ====================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('btnToggleSound').addEventListener('click', () => {
+      AudioFX.toggle();
+      renderHeader();
+      lucide.createIcons();
+      showToast(AudioFX.enabled ? 'Sound effects on' : 'Sound effects muted');
+    });
+
+    document.getElementById('btnOpenShare').addEventListener('click', openShareModal);
+    document.getElementById('btnCloseShare').addEventListener('click', closeShareModal);
+    document.getElementById('shareModal').addEventListener('click', (e) => {
+      if (e.target.id === 'shareModal') closeShareModal();
+    });
+
+    document.getElementById('btnRevealDeck').addEventListener('click', () => {
+      showHandoffCurtain = false;
+      renderSwipeTab();
+    });
+
+    document.getElementById('btnSwipeLeft').addEventListener('click', () => triggerTopCardSwipe('no'));
+    document.getElementById('btnSwipeRight').addEventListener('click', () => triggerTopCardSwipe('yes'));
+    document.getElementById('btnSwipeSuper').addEventListener('click', () => triggerTopCardSwipe('super'));
+    document.getElementById('btnUndoSwipe').addEventListener('click', undoLastSwipe);
+
+    document.getElementById('btnResetMySwipes').addEventListener('click', () => {
+      state.swipes[state.activePersonId] = {};
+      state.swipeHistory = state.swipeHistory.filter(h => h.personId !== state.activePersonId);
+      saveState();
+      renderAll();
+      showToast('Swipes reset for active person');
+    });
+
+    document.getElementById('btnGoToSpin').addEventListener('click', () => {
+      const matches = state.options.filter(o => isMutualMatch(o.id));
+      if (matches.length > 0) state.poolMode = 'matches';
+      saveState();
+      switchTab('spin');
+      renderSpinTab();
+    });
+
+    // Keyboard shortcuts on Swipe tab
+    window.addEventListener('keydown', (e) => {
+      if (activeTab !== 'swipe' || showHandoffCurtain) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (!document.getElementById('shareModal').classList.contains('hidden')) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); triggerTopCardSwipe('no'); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); triggerTopCardSwipe('yes'); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); triggerTopCardSwipe('super'); }
+    });
+
+    // Add option form
+    document.getElementById('addOptionForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('optTitle').value.trim();
+      if (!title) return;
+      const emoji = document.getElementById('optEmoji').value;
+      const note = document.getElementById('optNote').value.trim();
+      const weight = Number(document.getElementById('optWeight').value) || 3;
+
+      state.options.push({
+        id: 'opt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        emoji,
+        title,
+        note,
+        weight
+      });
+      document.getElementById('optTitle').value = '';
+      document.getElementById('optNote').value = '';
+      saveState();
+      renderAll();
+      showToast(`Added ${emoji} ${title}`);
+    });
+
+    // Presets
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        const p = PRESETS[key];
+        if (!p) return;
+        state.topic = p.topic;
+        state.options = JSON.parse(JSON.stringify(p.options));
+        state.people.forEach(person => { state.swipes[person.id] = {}; });
+        state.swipeHistory = [];
+        state.spunOptionId = null;
+        state.spunVotes = {};
+        saveState();
+        renderAll();
+        showToast(`Loaded "${p.topic}" preset`);
+      });
+    });
+
+    document.getElementById('btnAutoSortWeight').addEventListener('click', () => {
+      state.options.sort((a, b) => b.weight - a.weight);
+      saveState();
+      renderAll();
+      showToast('Sorted options by weight');
+    });
+
+    // Spin & Vote controls
+    document.getElementById('btnPoolMatches').addEventListener('click', () => {
+      state.poolMode = 'matches';
+      saveState();
+      renderSpinTab();
+    });
+    document.getElementById('btnPoolAll').addEventListener('click', () => {
+      state.poolMode = 'all';
+      saveState();
+      renderSpinTab();
+    });
+    document.getElementById('btnSpinMain').addEventListener('click', spinWheel);
+    document.getElementById('btnSpinCenter').addEventListener('click', spinWheel);
+
+    document.getElementById('btnLockDecision').addEventListener('click', () => {
+      const opt = state.options.find(o => o.id === state.spunOptionId);
+      if (!opt) return;
+      const approves = Object.values(state.spunVotes).filter(v => v === 'approve').length;
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      state.lockedHistory.unshift({
+        emoji: opt.emoji,
+        title: opt.title,
+        votesSummary: `${approves}/${state.people.length} approved`,
+        time: nowStr
+      });
+      state.spunOptionId = null;
+      state.spunVotes = {};
+      saveState();
+      AudioFX.win();
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 100, spread: 90, origin: { y: 0.55 } });
+      }
+      renderSpinTab();
+      showToast(`Decision locked: ${opt.emoji} ${opt.title}!`);
+    });
+
+    document.getElementById('btnVetoRespin').addEventListener('click', () => {
+      state.spunOptionId = null;
+      state.spunVotes = {};
+      saveState();
+      renderSpinTab();
+      spinWheel();
+    });
+
+    document.getElementById('btnRemoveAndRespin').addEventListener('click', () => {
+      if (!state.spunOptionId) return;
+      const id = state.spunOptionId;
+      state.options = state.options.filter(o => o.id !== id);
+      state.people.forEach(p => { if (state.swipes[p.id]) delete state.swipes[p.id][id]; });
+      state.spunOptionId = null;
+      state.spunVotes = {};
+      saveState();
+      renderAll();
+      if (getPoolWithWeights().items.length > 0) {
+        spinWheel();
+      } else {
+        showToast('Option eliminated — no options left to spin');
+      }
+    });
+
+    document.getElementById('btnClearHistory').addEventListener('click', () => {
+      state.lockedHistory = [];
+      saveState();
+      renderHistory();
+    });
+
+    // Share modal controls
+    document.getElementById('roomTitleInput').addEventListener('change', (e) => {
+      const val = e.target.value.trim();
+      if (val) {
+        state.topic = val;
+        saveState();
+        renderHeader();
+      }
+    });
+
+    document.getElementById('addPersonForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('newPersonName');
+      const name = inp.value.trim();
+      if (!name) return;
+      const id = 'p_' + Date.now();
+      state.people.push({ id, name });
+      state.swipes[id] = {};
+      inp.value = '';
+      saveState();
+      renderPeopleManager();
+      renderAll();
+      showToast(`Added ${name} to the room`);
+    });
+
+    document.getElementById('btnCopySyncCode').addEventListener('click', () => {
+      const code = encodeState(state);
+      copyText(code, 'Sync Code copied! Send it to your partner.');
+    });
+
+    document.getElementById('btnCopySyncLink').addEventListener('click', () => {
+      const code = encodeState(state);
+      const base = window.location.href.split('#')[0];
+      const link = `${base}#room=${code}`;
+      copyText(link, 'Shareable room link copied!');
+    });
+
+    document.getElementById('btnMergeSync').addEventListener('click', () => {
+      const raw = document.getElementById('importSyncInput').value.trim();
+      if (!raw) { showToast('Paste a Sync Code first'); return; }
+      try {
+        const imported = decodeState(raw);
+        mergeImportedState(imported);
+        document.getElementById('importSyncInput').value = '';
+        renderPeopleManager();
+        renderAll();
+        closeShareModal();
+        showToast('Partner votes merged!');
+      } catch (_) {
+        showToast('Invalid Sync Code — please check and try again');
+      }
+    });
+
+    document.getElementById('btnReplaceSync').addEventListener('click', () => {
+      const raw = document.getElementById('importSyncInput').value.trim();
+      if (!raw) { showToast('Paste a Sync Code first'); return; }
+      try {
+        const imported = decodeState(raw);
+        applyFullImport(imported);
+        document.getElementById('importSyncInput').value = '';
+        renderPeopleManager();
+        renderAll();
+        closeShareModal();
+        showToast('Loaded shared room!');
+      } catch (_) {
+        showToast('Invalid Sync Code — please check and try again');
+      }
+    });
+
+    // ==================== INIT ====================
+    loadInitialState();
+    switchTab('swipe');
+    renderAll();
+  </script>
+</body>
+</html>
