@@ -65,6 +65,10 @@
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
+        <span id="liveSyncBadge" title="Real-time server sync status" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">
+          <span id="liveSyncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="liveSyncText">Local</span>
+        </span>
         <button id="btnToggleSound" type="button" title="Toggle sound effects" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition">
           <i data-lucide="volume-2" class="w-4 h-4"></i>
         </button>
@@ -595,12 +599,138 @@
       return parsed;
     }
 
+    const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10);
+    const ROOM_ID = (() => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const r = (params.get('room') || 'main').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+        return r || 'main';
+      } catch (_) {
+        return 'main';
+      }
+    })();
+
+    let realtimeConnected = false;
+    let remotePushTimer = null;
+
+    function getSharedPayload(obj) {
+      return {
+        topic: obj.topic,
+        people: obj.people,
+        options: obj.options,
+        swipes: obj.swipes,
+        poolMode: obj.poolMode,
+        spunOptionId: obj.spunOptionId,
+        spunVotes: obj.spunVotes,
+        lockedHistory: obj.lockedHistory
+      };
+    }
+
+    function applyRemoteState(remote) {
+      if (!remote || !Array.isArray(remote.options) || !Array.isArray(remote.people)) return;
+      const keepActiveId = state.activePersonId;
+      const keepHistory = state.swipeHistory;
+      state.topic = remote.topic || state.topic;
+      state.people = remote.people.length ? remote.people : state.people;
+      state.options = remote.options;
+      state.swipes = remote.swipes || {};
+      state.people.forEach(p => { if (!state.swipes[p.id]) state.swipes[p.id] = {}; });
+      state.activePersonId = state.people.some(p => p.id === keepActiveId)
+        ? keepActiveId
+        : state.people[0].id;
+      state.swipeHistory = keepHistory;
+      state.poolMode = remote.poolMode || 'all';
+      state.spunOptionId = remote.spunOptionId || null;
+      state.spunVotes = remote.spunVotes || {};
+      state.lockedHistory = remote.lockedHistory || [];
+      saveState(false);
+      renderAll();
+    }
+
+    function updateSyncBadge(connected, clientCount) {
+      const badge = document.getElementById('liveSyncBadge');
+      const dot = document.getElementById('liveSyncDot');
+      const text = document.getElementById('liveSyncText');
+      if (!badge || !dot || !text) return;
+      if (connected) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-semibold';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        text.textContent = clientCount > 1 ? `Live · ${clientCount}` : 'Live';
+      } else {
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold';
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        text.textContent = 'Local';
+      }
+    }
+
+    function pushStateToServer() {
+      if (!realtimeConnected) return;
+      clearTimeout(remotePushTimer);
+      remotePushTimer = setTimeout(() => {
+        try {
+          fetch(`/api/state?room=${encodeURIComponent(ROOM_ID)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clientId: CLIENT_ID, state: getSharedPayload(state) })
+          }).catch(() => {});
+        } catch (_) {}
+      }, 60);
+    }
+
+    function initRealtimeSync() {
+      if (typeof EventSource === 'undefined') return;
+      if (!/^https?:$/.test(window.location.protocol)) return;
+
+      // Probe backend first so static/offline mode stays quiet
+      fetch(`/api/state?room=${encodeURIComponent(ROOM_ID)}`)
+        .then(r => {
+          if (!r.ok) throw new Error('No backend');
+          return r.json();
+        })
+        .then(data => {
+          realtimeConnected = true;
+          updateSyncBadge(true, data.clients || 1);
+          if (data.state) {
+            applyRemoteState(data.state);
+          } else {
+            pushStateToServer();
+          }
+
+          const es = new EventSource(`/api/events?room=${encodeURIComponent(ROOM_ID)}&clientId=${encodeURIComponent(CLIENT_ID)}`);
+          es.addEventListener('state', (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (msg && msg.state && msg.from !== CLIENT_ID) {
+                applyRemoteState(msg.state);
+              }
+            } catch (_) {}
+          });
+          es.addEventListener('presence', (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              realtimeConnected = true;
+              updateSyncBadge(true, msg.clients || 1);
+            } catch (_) {}
+          });
+          es.onerror = () => {
+            updateSyncBadge(false, 0);
+          };
+        })
+        .catch(() => {
+          realtimeConnected = false;
+          updateSyncBadge(false, 0);
+        });
+    }
+
     function saveState(broadcast = true) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (_) {}
-      if (broadcast && broadcastChannel) {
-        try { broadcastChannel.postMessage({ type: 'SYNC', state }); } catch (_) {}
+      if (broadcast) {
+        if (broadcastChannel) {
+          try { broadcastChannel.postMessage({ type: 'SYNC', state }); } catch (_) {}
+        }
+        pushStateToServer();
       }
     }
 
@@ -1878,6 +2008,7 @@
     loadInitialState();
     switchTab('swipe');
     renderAll();
+    initRealtimeSync();
   </script>
 </body>
 </html>

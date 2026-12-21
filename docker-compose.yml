@@ -3,4 +3,9 @@ services:
     build: .
     container_name: swipedecide
     restart: unless-stopped
-    ports: ["8085:80"]
+    ports: ["8085:3000"]
+    volumes:
+      - swipedecide_data:/data
+
+volumes:
+  swipedecide_data:
